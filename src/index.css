@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Warm cream & beige canvas (60% neutral) */
+  --color-cream-50: #FAF7F2;
+  --color-cream-100: #F4EFE6;
+  --color-cream-200: #EAE1D3;
+  --color-cream-300: #DDD0BC;
+
+  /* Earthy brown structural ink & warm accents (30% structure) */
+  --color-earth-400: #8C735B;
+  --color-earth-500: #705843;
+  --color-earth-600: #594330;
+  --color-earth-700: #463222;
+  --color-earth-800: #352417;
+  --color-earth-900: #26190F;
+
+  /* Natural light green / sage accents (10% accent budget) */
+  --color-sage-50: #F1F6EE;
+  --color-sage-100: #E2ECE0;
+  --color-sage-200: #C8DBC4;
+  --color-sage-500: #557A4E;
+  --color-sage-600: #43643D;
+  --color-sage-700: #344F2F;
+  --color-sage-800: #263B22;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: var(--color-cream-50);
+    color: var(--color-earth-900);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

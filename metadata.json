@@ -1,0 +1,6 @@
+{
+  "name": "Laddoo by Urmi",
+  "description": "Pure Ingredients. Homemade Love. Traditional homemade Indian laddoos crafted with farm-grown flaxseeds and peanuts, natural jaggery, pure cow ghee, and dry fruits.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
