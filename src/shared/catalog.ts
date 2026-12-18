@@ -1,6 +1,4 @@
-export type QuantityKg = 1 | 3 | 5;
-
-export const ALLOWED_QUANTITIES_KG: readonly QuantityKg[] = [1, 3, 5] as const;
+export type QuantityKg = 0.25 | 0.5 | 1;
 
 export const BRAND_CONFIG = {
   name: 'Laddoo by Urmi',
@@ -17,6 +15,9 @@ export interface Product {
   id: string;
   name: string;
   pricePerKg: number;
+  priceDisplay?: string;
+  availableWeightsKg: readonly QuantityKg[];
+  defaultWeightKg: QuantityKg;
   shortDescription: string;
   ingredientsSummary: string;
   dietaryNote?: string;
@@ -34,6 +35,8 @@ export const PRODUCTS: readonly Product[] = [
     id: 'peanut-gud-laddoo',
     name: 'Peanut Gud Laddoo',
     pricePerKg: 800,
+    availableWeightsKg: [0.5, 1],
+    defaultWeightKg: 1,
     shortDescription:
       'Slow-roasted farm-grown peanuts bound in traditional organic jaggery and pure cow ghee for a rich, nutty crunch.',
     ingredientsSummary: 'Farm-grown peanuts · Traditional jaggery · Pure cow ghee',
@@ -44,6 +47,8 @@ export const PRODUCTS: readonly Product[] = [
     id: 'alsi-gud-laddoo',
     name: 'Alsi Gud Laddoo',
     pricePerKg: 1000,
+    availableWeightsKg: [0.5, 1],
+    defaultWeightKg: 1,
     shortDescription:
       'Wholesome flaxseeds harvested from our own farms, gently roasted and hand-rolled with natural jaggery and cow ghee.',
     ingredientsSummary: 'Own-farm flaxseeds (Alsi) · Traditional jaggery · Cow ghee',
@@ -54,6 +59,8 @@ export const PRODUCTS: readonly Product[] = [
     id: 'alsi-dry-fruit-laddoo',
     name: 'Alsi Dry Fruit Laddoo',
     pricePerKg: 900,
+    availableWeightsKg: [0.5, 1],
+    defaultWeightKg: 1,
     shortDescription:
       'A nourishing blend of farm-sourced roasted flaxseeds, traditional jaggery, cow ghee, and generous chopped almonds, cashews, and pistachios.',
     ingredientsSummary: 'Farm flaxseeds · Almonds, cashews & pistachios · Jaggery · Cow ghee',
@@ -64,6 +71,8 @@ export const PRODUCTS: readonly Product[] = [
     id: 'alsi-dry-fruit-khajur-laddoo',
     name: 'Alsi Dry Fruit Khajur Laddoo',
     pricePerKg: 1200,
+    availableWeightsKg: [0.5, 1],
+    defaultWeightKg: 1,
     shortDescription:
       'Roasted farm flaxseeds and crunchy dry fruits bound naturally with soft dates and pure cow ghee, with no added refined sugar.',
     ingredientsSummary: 'Farm flaxseeds · Soft dates (Khajur) · Dry fruits · Cow ghee',
@@ -73,14 +82,17 @@ export const PRODUCTS: readonly Product[] = [
     imageAlt: 'Mahogany brown Alsi Dry Fruit Khajur Laddoos packed with dry fruits beside soft dates and flaxseeds',
   },
   {
-    id: 'khas-khas-laddoo',
-    name: 'Khas Khas (Poppy Seed) Laddoo',
-    pricePerKg: 2500,
+    id: 'khas-khas-poppy-seed',
+    name: 'Khas Khas (Poppy Seed)',
+    pricePerKg: 3000,
+    priceDisplay: '₹1,500 / 500g',
+    availableWeightsKg: [0.25, 0.5],
+    defaultWeightKg: 0.5,
     shortDescription:
-      'Our prized small-batch specialty crafted from slow-roasted white poppy seeds, rich cow ghee, traditional jaggery, and slivered dry fruits.',
-    ingredientsSummary: 'White poppy seeds (Khas Khas) · Cow ghee · Jaggery · Dry fruits',
-    imageUrl: '/src/assets/images/khaskhas_poppy_laddoo_1796548064413.jpg',
-    imageAlt: 'Creamy golden Khas Khas Poppy Seed Laddoos garnished with slivered pistachios and almonds on a cream ceramic plate',
+      'Pure, clean white poppy seeds (Khas Khas) hygienically packed in airtight 250g and 500g pouches for traditional recipes and kitchen use.',
+    ingredientsSummary: '100% Pure white poppy seeds (Khas Khas) · Hygienic pouch packing',
+    imageUrl: '/src/assets/images/khaskhas_poppy_seeds_pack_1797576294475.jpg',
+    imageAlt: 'Pure creamy white Khas Khas poppy seeds in a natural kraft paper pouch beside a cream ceramic bowl and wooden scoop',
   },
 ] as const;
 
@@ -89,7 +101,24 @@ export function getProductById(productId: string): Product | undefined {
 }
 
 export function isValidQuantityKg(val: unknown): val is QuantityKg {
-  return val === 1 || val === 3 || val === 5;
+  return val === 0.25 || val === 0.5 || val === 1;
+}
+
+export function isValidQuantityForProduct(productId: string, val: unknown): val is QuantityKg {
+  const product = getProductById(productId);
+  if (!product || !isValidQuantityKg(val)) return false;
+  return product.availableWeightsKg.includes(val);
+}
+
+export function formatWeightLabel(quantityKg: number): string {
+  if (quantityKg === 0.25) return '250g';
+  if (quantityKg === 0.5) return '500g';
+  if (quantityKg === 1) return '1 KG';
+  return `${quantityKg} KG`;
+}
+
+export function calculateItemPrice(product: Product, quantityKg: QuantityKg): number {
+  return Math.round(product.pricePerKg * quantityKg);
 }
 
 export function formatINR(amount: number): string {

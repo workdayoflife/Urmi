@@ -1,8 +1,9 @@
 import { Check, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
 import {
-  ALLOWED_QUANTITIES_KG,
+  calculateItemPrice,
   formatINR,
+  formatWeightLabel,
   type Product,
   type QuantityKg,
 } from '../shared/catalog';
@@ -15,10 +16,11 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, onBuyNow, onAddToCart }: ProductCardProps) {
-  const [selectedKg, setSelectedKg] = useState<QuantityKg>(1);
+  const [selectedKg, setSelectedKg] = useState<QuantityKg>(product.defaultWeightKg);
   const [justAdded, setJustAdded] = useState(false);
 
-  const calculatedTotal = product.pricePerKg * selectedKg;
+  const calculatedTotal = calculateItemPrice(product, selectedKg);
+  const unitRateLabel = product.priceDisplay ?? `${formatINR(product.pricePerKg)}/KG`;
 
   const handleAddClick = () => {
     onAddToCart(product, selectedKg);
@@ -49,7 +51,7 @@ export function ProductCard({ product, onBuyNow, onAddToCart }: ProductCardProps
             {product.name}
           </h3>
           <span className="shrink-0 text-sm font-semibold text-earth-700 tabular-nums whitespace-nowrap">
-            {formatINR(product.pricePerKg)}/KG
+            {unitRateLabel}
           </span>
         </div>
 
@@ -63,7 +65,7 @@ export function ProductCard({ product, onBuyNow, onAddToCart }: ProductCardProps
           </p>
         )}
 
-        {/* Quantity selector strictly 1 KG, 3 KG, 5 KG */}
+        {/* Per-product pack weight selector */}
         <div className="mt-auto pt-5">
           <div className="flex items-center justify-between text-xs text-earth-600">
             <span className="font-medium text-earth-800">Select pack weight</span>
@@ -74,11 +76,13 @@ export function ProductCard({ product, onBuyNow, onAddToCart }: ProductCardProps
 
           <div
             role="group"
-            aria-label={`Select weight in kilograms for ${product.name}`}
-            className="mt-2 grid grid-cols-3 gap-1.5 rounded-lg bg-cream-100 p-1"
+            aria-label={`Select pack weight for ${product.name}`}
+            className="mt-2 grid grid-cols-2 gap-1.5 rounded-lg bg-cream-100 p-1"
           >
-            {ALLOWED_QUANTITIES_KG.map((kg) => {
+            {product.availableWeightsKg.map((kg) => {
               const active = selectedKg === kg;
+              const weightLabel = formatWeightLabel(kg);
+              const packPrice = calculateItemPrice(product, kg);
               return (
                 <button
                   key={kg}
@@ -91,14 +95,14 @@ export function ProductCard({ product, onBuyNow, onAddToCart }: ProductCardProps
                       : 'text-earth-700 hover:bg-cream-200/80 hover:text-earth-900'
                   }`}
                 >
-                  {kg} KG
+                  {weightLabel} · {formatINR(packPrice)}
                 </button>
               );
             })}
           </div>
 
           <p className="mt-2 text-xs text-sage-700 tabular-nums">
-            {selectedKg} KG × {formatINR(product.pricePerKg)} = {formatINR(calculatedTotal)} · Free shipping
+            {formatWeightLabel(selectedKg)} Pack = {formatINR(calculatedTotal)} · Free shipping
           </p>
 
           {/* Individual Buy Now + Add to Cart CTAs */}

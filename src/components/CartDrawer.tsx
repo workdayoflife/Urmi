@@ -1,8 +1,9 @@
 import { ShoppingBag, Trash2, X } from 'lucide-react';
 import { useEffect } from 'react';
 import {
-  ALLOWED_QUANTITIES_KG,
+  calculateItemPrice,
   formatINR,
+  formatWeightLabel,
   getProductById,
   type CartItem,
   type QuantityKg,
@@ -46,7 +47,7 @@ export function CartDrawer({
       return {
         ...item,
         product,
-        lineTotal: product.pricePerKg * item.quantityKg,
+        lineTotal: calculateItemPrice(product, item.quantityKg),
       };
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
@@ -91,14 +92,14 @@ export function CartDrawer({
               Your cart is empty
             </p>
             <p className="mt-1.5 text-sm text-earth-600">
-              Choose your favorite homemade laddoo in 1 KG, 3 KG, or 5 KG packs.
+              Choose homemade laddoos in 500g or 1 KG packs, or Khas Khas in 250g and 500g packs.
             </p>
             <button
               type="button"
               onClick={onClose}
               className="mt-6 min-h-11 rounded-lg bg-earth-800 px-5 py-2.5 text-sm font-semibold text-cream-50 transition-colors hover:bg-earth-900"
             >
-              Browse Laddoos
+              Browse Products
             </button>
           </div>
         ) : (
@@ -132,7 +133,7 @@ export function CartDrawer({
                       </div>
 
                       <p className="mt-0.5 text-xs text-earth-600 tabular-nums">
-                        {formatINR(product.pricePerKg)}/KG
+                        {product.priceDisplay ?? `${formatINR(product.pricePerKg)}/KG`}
                       </p>
 
                       <div className="mt-3 flex items-center justify-between gap-2">
@@ -141,7 +142,7 @@ export function CartDrawer({
                           aria-label={`Change pack weight for ${product.name}`}
                           className="inline-flex rounded-md bg-cream-200/80 p-0.5"
                         >
-                          {ALLOWED_QUANTITIES_KG.map((kg) => (
+                          {product.availableWeightsKg.map((kg) => (
                             <button
                               key={kg}
                               type="button"
@@ -153,7 +154,7 @@ export function CartDrawer({
                                   : 'text-earth-700 hover:text-earth-900'
                               }`}
                             >
-                              {kg} KG
+                              {formatWeightLabel(kg)}
                             </button>
                           ))}
                         </div>

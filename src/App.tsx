@@ -1,7 +1,7 @@
 import { Mail, Phone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CartDrawer } from './components/CartDrawer';
-import { CheckoutView } from './components/CheckoutView';
+import { CheckoutView, type ReadyOrderSubmission } from './components/CheckoutView';
 import { Header } from './components/Header';
 import { OrderSuccessView } from './components/OrderSuccessView';
 import { ProductCard } from './components/ProductCard';
@@ -11,9 +11,8 @@ import {
   HERO_IMAGE,
   PRODUCTS,
   getProductById,
-  isValidQuantityKg,
+  isValidQuantityForProduct,
   type CartItem,
-  type OrderJsonPayload,
   type Product,
   type QuantityKg,
 } from './shared/catalog';
@@ -34,7 +33,7 @@ function loadSavedCart(): CartItem[] {
         entry !== null &&
         typeof entry.productId === 'string' &&
         Boolean(getProductById(entry.productId)) &&
-        isValidQuantityKg(entry.quantityKg)
+        isValidQuantityForProduct(entry.productId, entry.quantityKg)
     );
   } catch {
     return [];
@@ -46,7 +45,7 @@ export default function App() {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('shop');
   const [directCheckoutItems, setDirectCheckoutItems] = useState<CartItem[] | null>(null);
-  const [confirmedOrder, setConfirmedOrder] = useState<OrderJsonPayload | null>(null);
+  const [readySubmission, setReadySubmission] = useState<ReadyOrderSubmission | null>(null);
 
   useEffect(() => {
     try {
@@ -100,13 +99,13 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOrderAccepted = (order: OrderJsonPayload) => {
+  const handleOrderReady = (submission: ReadyOrderSubmission) => {
     // Clear cart only if order was placed from the cart (not direct Buy Now)
     if (directCheckoutItems === null) {
       setCartItems([]);
     }
     setDirectCheckoutItems(null);
-    setConfirmedOrder(order);
+    setReadySubmission(submission);
     setViewMode('success');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -128,11 +127,13 @@ export default function App() {
           <CheckoutView
             items={checkoutItems}
             onBackToShop={handleReturnToShop}
-            onOrderAccepted={handleOrderAccepted}
+            onOrderReady={handleOrderReady}
           />
-        ) : viewMode === 'success' && confirmedOrder ? (
+        ) : viewMode === 'success' && readySubmission ? (
           <OrderSuccessView
-            order={confirmedOrder}
+            order={readySubmission.order}
+            whatsappUrl={readySubmission.whatsappUrl}
+            whatsappMessage={readySubmission.whatsappMessage}
             onReturnToShop={handleReturnToShop}
           />
         ) : (
@@ -202,10 +203,10 @@ export default function App() {
             <section id="laddoos" className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
               <div className="max-w-2xl">
                 <p className="text-xs font-semibold text-sage-700">
-                  Freshly Made to Order · Available in 1 KG, 3 KG &amp; 5 KG Packs
+                  Freshly Packed to Order · Laddoos in 500g &amp; 1 KG · Khas Khas in 250g &amp; 500g
                 </p>
                 <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-earth-900 [text-wrap:balance] sm:text-4xl">
-                  Our Homemade Laddoos
+                  Our Homemade Laddoos &amp; Khas Khas
                 </h2>
                 <p className="mt-2.5 text-sm leading-relaxed text-earth-600 sm:text-base">
                   Choose your pack weight below to see the exact price. Tap Buy Now for quick
@@ -262,11 +263,11 @@ export default function App() {
                     <ol className="mt-5 space-y-4 text-sm">
                       <li className="border-b border-cream-200 pb-4">
                         <p className="font-semibold text-earth-900">
-                          01. Choose Laddoos &amp; Pack Weight
+                          01. Choose Products &amp; Pack Weight
                         </p>
                         <p className="mt-1 text-earth-600">
-                          Select 1 KG, 3 KG, or 5 KG packs. Shipping is completely free on every
-                          order.
+                          Select 500g or 1 KG packs for laddoos, and 250g or 500g packs for Khas
+                          Khas. Shipping is completely free on every order.
                         </p>
                       </li>
                       <li className="border-b border-cream-200 pb-4">

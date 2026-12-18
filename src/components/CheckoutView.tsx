@@ -1,10 +1,9 @@
 import {
-  AlertCircle,
   ArrowLeft,
   Check,
   Copy,
   Image as ImageIcon,
-  Loader2,
+  MessageCircle,
   QrCode,
   ShieldCheck,
   Upload,
@@ -14,7 +13,9 @@ import QRCode from 'qrcode';
 import { type ChangeEvent, type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BRAND_CONFIG,
+  calculateItemPrice,
   formatINR,
+  formatWeightLabel,
   getProductById,
   type CartItem,
   type CheckoutCustomerForm,
@@ -32,11 +33,18 @@ import {
   normalizeUtr,
   validateCustomerForm,
 } from '../shared/validation';
+import { buildWhatsAppClickToChatUrl } from '../shared/whatsapp';
+
+export interface ReadyOrderSubmission {
+  order: OrderJsonPayload;
+  whatsappUrl: string;
+  whatsappMessage: string;
+}
 
 interface CheckoutViewProps {
   items: CartItem[];
   onBackToShop: () => void;
-  onOrderAccepted: (order: OrderJsonPayload) => void;
+  onOrderReady: (submission: ReadyOrderSubmission) => void;
 }
 
 const INITIAL_FORM: CheckoutCustomerForm = {
@@ -57,7 +65,7 @@ const INITIAL_FORM: CheckoutCustomerForm = {
 export function CheckoutView({
   items,
   onBackToShop,
-  onOrderAccepted,
+  onOrderReady,
 }: CheckoutViewProps) {
   const [step, setStep] = useState<1 | 2>(1);
   const [form, setForm] = useState<CheckoutCustomerForm>(INITIAL_FORM);
@@ -74,9 +82,6 @@ export function CheckoutView({
   const [screenshotPreviewUrl, setScreenshotPreviewUrl] = useState<string>('');
   const [screenshotError, setScreenshotError] = useState('');
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState('');
-
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const resolvedItems = useMemo(() => {
@@ -89,7 +94,8 @@ export function CheckoutView({
           productName: product.name,
           quantityKg: item.quantityKg,
           unitPrice: product.pricePerKg,
-          totalPrice: product.pricePerKg * item.quantityKg,
+          priceDisplay: product.priceDisplay,
+          totalPrice: calculateItemPrice(product, item.quantityKg),
         };
       })
       .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
@@ -168,7 +174,6 @@ export function CheckoutView({
     if (!orderId) {
       setOrderId(generateOrderId());
     }
-    setSubmitError('');
     setStep(2);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -198,7 +203,6 @@ export function CheckoutView({
 
   const handleScreenshotChange = (event: ChangeEvent<HTMLInputElement>) => {
     setScreenshotError('');
-    setSubmitError('');
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -239,9 +243,16 @@ export function CheckoutView({
     }
   };
 
-  const handleSubmitOrder = async (event: FormEvent) => {
+  const handleSubmitOrder = (event: FormEvent) => {
     event.preventDefault();
-    setSubmitError('');
+
+    // Re-validate customer delivery fields before generating the WhatsApp message
+    const customerValidationErrors = validateCustomerForm(form);
+    if (Object.keys(customerValidationErrors).length > 0) {
+      setErrors(customerValidationErrors);
+      setStep(1);
+      return;
+    }
 
     let hasError = false;
     const cleanedUtr = normalizeUtr(utrNumber);
@@ -261,63 +272,66 @@ export function CheckoutView({
 
     if (hasError || !screenshotFile) return;
 
-    setIsSubmitting(true);
+    const finalOrderId = orderId || generateOrderId();
+    const orderPayload: OrderJsonPayload = {
+      orderId: finalOrderId,
+      customer: {
+        name: form.name.trim(),
+        mobile: normalizeIndianMobile(form.mobile),
+        ...(form.alternateMobile.trim()
+          ? { alternateMobile: normalizeIndianMobile(form.alternateMobile) }
+          : {}),
+        address: form.address.trim(),
+        houseStreet: form.houseStreet.trim(),
+        village: form.village.trim(),
+        city: form.city.trim(),
+        district: form.district.trim(),
+        state: form.state.trim(),
+        pincode: normalizePinCode(form.pincode),
+        landmark: form.landmark.trim(),
+        ...(form.deliveryInstructions.trim()
+          ? { deliveryInstructions: form.deliveryInstructions.trim() }
+          : {}),
+      },
+      items: resolvedItems.map((item) => ({
+        productName: item.productName,
+        quantityKg: item.quantityKg,
+        unitPrice: item.unitPrice,
+        totalPrice: item.totalPrice,
+      })),
+      totalAmount,
+      shipping: 'Free',
+      payment: {
+        method: 'UPI',
+        upiId: BRAND_CONFIG.merchantUpiId,
+        utrNumber: cleanedUtr,
+        screenshot: screenshotFile.name,
+        status: 'Pending Verification',
+      },
+      delivery: {
+        estimatedDays: BRAND_CONFIG.estimatedDeliveryText,
+        status: 'Pending Confirmation',
+      },
+    };
 
-    try {
-      const payload = {
-        orderId,
-        customer: {
-          name: form.name.trim(),
-          mobile: normalizeIndianMobile(form.mobile),
-          alternateMobile: form.alternateMobile.trim()
-            ? normalizeIndianMobile(form.alternateMobile)
-            : '',
-          houseStreet: form.houseStreet.trim(),
-          address: form.address.trim(),
-          village: form.village.trim(),
-          city: form.city.trim(),
-          district: form.district.trim(),
-          state: form.state.trim(),
-          pincode: normalizePinCode(form.pincode),
-          landmark: form.landmark.trim(),
-          deliveryInstructions: form.deliveryInstructions.trim(),
-        },
-        items: resolvedItems.map((item) => ({
-          productId: item.productId,
-          quantityKg: item.quantityKg,
-        })),
-        payment: {
-          utrNumber: cleanedUtr,
-        },
-      };
+    const { url: whatsappUrl, message: whatsappMessage } =
+      buildWhatsAppClickToChatUrl(orderPayload);
 
-      const formData = new FormData();
-      formData.append('orderData', JSON.stringify(payload));
-      formData.append('screenshot', screenshotFile, screenshotFile.name);
+    // Trigger WhatsApp Click-to-Chat via a user-gesture anchor click (supports mobile app & WhatsApp Web)
+    const link = document.createElement('a');
+    link.href = whatsappUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
 
-      const response = await fetch('/api/orders', {
-        method: 'POST',
-        body: formData,
-      });
-
-      const result = await response.json().catch(() => null);
-
-      if (!response.ok || !result?.accepted || !result?.order) {
-        const message =
-          result?.error ||
-          'We could not submit your order notification right now. Please try again in a moment.';
-        setSubmitError(message);
-        return;
-      }
-
-      onOrderAccepted(result.order as OrderJsonPayload);
-    } catch {
-      setSubmitError(
-        'Network error while sending your order. Please check your connection and try again.'
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
+    // Immediately show Order Ready screen with a direct clickable WhatsApp link (handles popup blockers gracefully)
+    onOrderReady({
+      order: orderPayload,
+      whatsappUrl,
+      whatsappMessage,
+    });
   };
 
   if (resolvedItems.length === 0) {
@@ -327,7 +341,7 @@ export function CheckoutView({
           No items selected for checkout
         </h1>
         <p className="mt-2 text-sm text-earth-600">
-          Select a homemade laddoo from our store to begin your order.
+          Select a homemade laddoo or Khas Khas pack from our store to begin your order.
         </p>
         <button
           type="button"
@@ -860,7 +874,7 @@ export function CheckoutView({
                     )}
                   </div>
 
-                  {/* Honest verification status notice */}
+                  {/* Honest verification & WhatsApp Click-to-Chat notice */}
                   <div className="flex items-start gap-2.5 rounded-lg border border-cream-200 bg-cream-50 p-3.5 text-xs leading-relaxed text-earth-700">
                     <ShieldCheck
                       className="mt-0.5 h-4 w-4 shrink-0 text-sage-700"
@@ -870,35 +884,18 @@ export function CheckoutView({
                       <strong className="font-semibold text-earth-900">
                         Payment Status: Pending Verification.
                       </strong>{' '}
-                      Submitting your order sends your details and screenshot directly to our team
-                      for manual payment verification. Estimated delivery is{' '}
-                      {BRAND_CONFIG.estimatedDeliveryText}.
+                      Clicking Submit Order opens WhatsApp with your complete order message
+                      prefilled. Simply press Send and attach your payment screenshot in the chat
+                      to confirm. Estimated delivery is {BRAND_CONFIG.estimatedDeliveryText}.
                     </p>
                   </div>
 
-                  {submitError && (
-                    <div
-                      role="alert"
-                      className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3.5 text-xs leading-relaxed text-red-800"
-                    >
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                      <p>{submitError}</p>
-                    </div>
-                  )}
-
                   <button
                     type="submit"
-                    disabled={isSubmitting || !screenshotFile}
-                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-sage-600 px-6 py-3 text-sm font-semibold text-cream-50 transition-colors hover:bg-sage-700 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600"
+                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-sage-600 px-6 py-3 text-sm font-semibold text-cream-50 transition-colors hover:bg-sage-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600"
                   >
-                    {isSubmitting ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        <span>Submitting Order...</span>
-                      </>
-                    ) : (
-                      <span>Submit Order</span>
-                    )}
+                    <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Submit Order</span>
                   </button>
                 </div>
               </div>
@@ -921,7 +918,7 @@ export function CheckoutView({
                 <div>
                   <p className="font-semibold text-earth-900">{item.productName}</p>
                   <p className="mt-0.5 text-xs text-earth-600 tabular-nums">
-                    {item.quantityKg} KG × {formatINR(item.unitPrice)}/KG
+                    {formatWeightLabel(item.quantityKg)} ({item.priceDisplay ?? `${formatINR(item.unitPrice)}/KG`})
                   </p>
                 </div>
                 <span className="shrink-0 font-semibold text-earth-900 tabular-nums">
