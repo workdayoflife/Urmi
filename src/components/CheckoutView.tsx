@@ -25,10 +25,10 @@ import {
   ALLOWED_SCREENSHOT_MIME_TYPES,
   buildUpiPaymentUri,
   type CustomerFormErrors,
+  formatIndianMobileWithCountryCode,
   generateOrderId,
   isValidUtr,
   MAX_SCREENSHOT_BYTES,
-  normalizeIndianMobile,
   normalizePinCode,
   normalizeUtr,
   validateCustomerForm,
@@ -277,9 +277,9 @@ export function CheckoutView({
       orderId: finalOrderId,
       customer: {
         name: form.name.trim(),
-        mobile: normalizeIndianMobile(form.mobile),
+        mobile: formatIndianMobileWithCountryCode(form.mobile),
         ...(form.alternateMobile.trim()
-          ? { alternateMobile: normalizeIndianMobile(form.alternateMobile) }
+          ? { alternateMobile: formatIndianMobileWithCountryCode(form.alternateMobile) }
           : {}),
         address: form.address.trim(),
         houseStreet: form.houseStreet.trim(),
@@ -432,19 +432,27 @@ export function CheckoutView({
                   >
                     Mobile Number *
                   </label>
-                  <input
-                    id="checkout-mobile"
-                    type="tel"
-                    inputMode="numeric"
-                    autoComplete="tel"
-                    required
-                    maxLength={14}
-                    value={form.mobile}
-                    onChange={(e) => handleFieldChange('mobile', e.target.value)}
-                    aria-invalid={Boolean(errors.mobile)}
-                    placeholder="10-digit mobile number"
-                    className="mt-1.5 min-h-11 w-full rounded-lg border border-cream-300 bg-cream-50/50 px-3.5 py-2.5 text-sm text-earth-900 tabular-nums placeholder:text-earth-400 focus:border-sage-600 focus:bg-white focus:outline-none"
-                  />
+                  <div className="mt-1.5 flex min-h-11 w-full overflow-hidden rounded-lg border border-cream-300 bg-cream-50/50 focus-within:border-sage-600 focus-within:bg-white">
+                    <span
+                      aria-hidden="true"
+                      className="flex shrink-0 items-center border-r border-cream-300 bg-cream-100/80 px-3 text-sm font-semibold text-earth-800 tabular-nums select-none"
+                    >
+                      +91
+                    </span>
+                    <input
+                      id="checkout-mobile"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      required
+                      maxLength={14}
+                      value={form.mobile}
+                      onChange={(e) => handleFieldChange('mobile', e.target.value)}
+                      aria-invalid={Boolean(errors.mobile)}
+                      placeholder="10-digit mobile number"
+                      className="min-h-11 w-full bg-transparent px-3.5 py-2.5 text-sm text-earth-900 tabular-nums placeholder:text-earth-400 focus:outline-none"
+                    />
+                  </div>
                   {errors.mobile && (
                     <p className="mt-1 text-xs font-medium text-red-700">{errors.mobile}</p>
                   )}
@@ -457,17 +465,26 @@ export function CheckoutView({
                   >
                     Alternate Mobile (Optional)
                   </label>
-                  <input
-                    id="checkout-alternateMobile"
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={14}
-                    value={form.alternateMobile}
-                    onChange={(e) => handleFieldChange('alternateMobile', e.target.value)}
-                    aria-invalid={Boolean(errors.alternateMobile)}
-                    placeholder="Optional backup number"
-                    className="mt-1.5 min-h-11 w-full rounded-lg border border-cream-300 bg-cream-50/50 px-3.5 py-2.5 text-sm text-earth-900 tabular-nums placeholder:text-earth-400 focus:border-sage-600 focus:bg-white focus:outline-none"
-                  />
+                  <div className="mt-1.5 flex min-h-11 w-full overflow-hidden rounded-lg border border-cream-300 bg-cream-50/50 focus-within:border-sage-600 focus-within:bg-white">
+                    <span
+                      aria-hidden="true"
+                      className="flex shrink-0 items-center border-r border-cream-300 bg-cream-100/80 px-3 text-sm font-semibold text-earth-800 tabular-nums select-none"
+                    >
+                      +91
+                    </span>
+                    <input
+                      id="checkout-alternateMobile"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      maxLength={14}
+                      value={form.alternateMobile}
+                      onChange={(e) => handleFieldChange('alternateMobile', e.target.value)}
+                      aria-invalid={Boolean(errors.alternateMobile)}
+                      placeholder="Optional backup number"
+                      className="min-h-11 w-full bg-transparent px-3.5 py-2.5 text-sm text-earth-900 tabular-nums placeholder:text-earth-400 focus:outline-none"
+                    />
+                  </div>
                   {errors.alternateMobile && (
                     <p className="mt-1 text-xs font-medium text-red-700">
                       {errors.alternateMobile}
@@ -943,7 +960,7 @@ export function CheckoutView({
             <div className="mt-5 border-t border-cream-200 pt-4 text-xs leading-relaxed text-earth-600">
               <p className="font-semibold text-earth-900">Delivering to</p>
               <p className="mt-1 text-earth-800">{form.name}</p>
-              <p className="tabular-nums">{normalizeIndianMobile(form.mobile)}</p>
+              <p className="tabular-nums">{formatIndianMobileWithCountryCode(form.mobile)}</p>
               <p className="mt-1">
                 {form.houseStreet}, {form.address}, {form.village}, {form.city}, {form.district},{' '}
                 {form.state} — {form.pincode}

@@ -7,7 +7,10 @@ export function getBusinessWhatsappDigits(): string {
       : BRAND_CONFIG.adminWhatsappDigits;
 
   const digits = configured.replace(/[^\d]/g, '');
-  return /^\d{10,15}$/.test(digits) ? digits : BRAND_CONFIG.adminWhatsappDigits;
+  if (/^\d{10}$/.test(digits)) {
+    return `91${digits}`;
+  }
+  return /^\d{11,15}$/.test(digits) ? digits : BRAND_CONFIG.adminWhatsappDigits;
 }
 
 export function buildWhatsAppOrderMessage(order: OrderJsonPayload): string {

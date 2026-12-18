@@ -16,6 +16,11 @@ export function isValidIndianMobile(raw: string): boolean {
   return /^[6-9]\d{9}$/.test(normalized);
 }
 
+export function formatIndianMobileWithCountryCode(raw: string): string {
+  const normalized = normalizeIndianMobile(raw);
+  return normalized ? `+91 ${normalized}` : '';
+}
+
 export function normalizePinCode(raw: string): string {
   return raw.replace(/[^\d]/g, '');
 }
